@@ -41,7 +41,7 @@
 .shop-more { display: block; min-height: 45px; margin: 30px auto 0; padding: 0 24px; border: 1px solid #1f4a35; border-radius: 23px; color: #173c2c; background: none; font-size: 13.5px; font-weight: 700; cursor: pointer; }
 
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.ad-sidebar { flex: 0 0 240px; }
+.deal-sidebar { flex: 0 0 240px; }
 
 .filter-panel { flex: 0 0 235px; min-width: 0; padding: 20px 18px; border: 1px solid #e2e6dd; border-radius: 24px; background: #fff; font-size: 13.5px; }
 .filter-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -68,35 +68,35 @@
 .price-band[aria-pressed='true'] { color: #2d6245; font-weight: 700; }
 .filter-group select { width: 100%; min-width: 0; height: 38px; padding: 0 10px; border: 1px solid #dcdfd5; border-radius: 12px; color: inherit; background: #fff; font-size: 13px; }
 
-.ad-sidebar > h2 { display: flex; align-items: center; justify-content: space-between; margin: 0 0 16px; font-size: 11px; font-weight: 700; letter-spacing: 1.7px; text-transform: uppercase; }
-.ad-sidebar > h2::after { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #dd9c3c; }
-.ad-list { display: grid; gap: 15px; }
-.ad-card { display: flex; flex-direction: column; align-items: flex-start; overflow: hidden; padding: 20px 18px 0; border-radius: 24px; background: #dfeadb; }
-.ad-card:nth-child(even) { background: #eee7da; }
-.ad-label { color: #4b6155; font-size: 9.5px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; }
-.ad-card h3 { margin: 7px 0 5px; font-family: 'Manrope', 'Segoe UI', sans-serif; font-size: 21px; font-weight: 700; letter-spacing: -.6px; line-height: 1.12; }
-.ad-card p { margin: 0 0 4px; color: #4b6155; font-size: 12.5px; line-height: 1.5; }
-.ad-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 8px; margin: 6px 0 13px; font-size: 12px; }
-.ad-price strong { font-size: 17px; }
-.ad-price span { font-weight: 700; }
-.ad-actions { display: flex; gap: 8px; }
-.ad-actions button { height: 36px; display: grid; place-items: center; border: 0; border-radius: 18px; font-size: 13px; font-weight: 700; cursor: pointer; }
-.ad-actions button:disabled { opacity: .6; cursor: wait; }
-.ad-buy { padding: 0 17px; color: #fff; background: #173f2d; }
-.ad-add { width: 36px; color: #173c2c; background: #fff; }
-.ad-card .ad-message { margin: 9px 0 0; font-weight: 600; }
-.ad-card h3 a { text-decoration: none; }
-.ad-image { width: 178px; max-width: 80%; height: 118px; margin: 14px -18px 0 auto; overflow: hidden; border-top-left-radius: 60px; }
-.ad-image img { width: 100%; height: 100%; display: block; object-fit: cover; }
+.deal-sidebar > h2 { display: flex; align-items: center; justify-content: space-between; margin: 0 0 16px; font-size: 11px; font-weight: 700; letter-spacing: 1.7px; text-transform: uppercase; }
+.deal-sidebar > h2::after { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #dd9c3c; }
+.deal-list { display: grid; gap: 15px; }
+.deal-card { display: flex; flex-direction: column; align-items: flex-start; overflow: hidden; padding: 20px 18px 0; border-radius: 24px; background: #dfeadb; }
+.deal-card:nth-child(even) { background: #eee7da; }
+.deal-label { color: #4b6155; font-size: 9.5px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; }
+.deal-card h3 { margin: 7px 0 5px; font-family: 'Manrope', 'Segoe UI', sans-serif; font-size: 21px; font-weight: 700; letter-spacing: -.6px; line-height: 1.12; }
+.deal-card p { margin: 0 0 4px; color: #4b6155; font-size: 12.5px; line-height: 1.5; }
+.deal-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 8px; margin: 6px 0 13px; font-size: 12px; }
+.deal-price strong { font-size: 17px; }
+.deal-price span { font-weight: 700; }
+.deal-actions { display: flex; gap: 8px; }
+.deal-actions button { height: 36px; display: grid; place-items: center; border: 0; border-radius: 18px; font-size: 13px; font-weight: 700; cursor: pointer; }
+.deal-actions button:disabled { opacity: .6; cursor: wait; }
+.deal-buy { padding: 0 17px; color: #fff; background: #173f2d; }
+.deal-add { width: 36px; color: #173c2c; background: #fff; }
+.deal-card .deal-message { margin: 9px 0 0; font-weight: 600; }
+.deal-card h3 a { text-decoration: none; }
+.deal-image { width: 178px; max-width: 80%; height: 118px; margin: 14px -18px 0 auto; overflow: hidden; border-top-left-radius: 60px; }
+.deal-image img { width: 100%; height: 100%; display: block; object-fit: cover; }
 
 /* Too narrow for three columns: ads become a scrolling row above the products. */
 @media (max-width: 1100px) {
   .shop-layout { flex-wrap: wrap; }
-  .ad-sidebar { order: -1; flex: 0 0 100%; min-width: 0; }
-  .ad-list { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; }
-  .ad-card { flex: 0 0 262px; scroll-snap-align: start; }
-  .ad-image { margin-top: auto; }
-  .ad-actions { margin-bottom: 14px; }
+  .deal-sidebar { order: -1; flex: 0 0 100%; min-width: 0; }
+  .deal-list { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; }
+  .deal-card { flex: 0 0 262px; scroll-snap-align: start; }
+  .deal-image { margin-top: auto; }
+  .deal-actions { margin-bottom: 14px; }
 }
 @media (max-width: 760px) {
   .filter-panel, .shop-results { flex: 0 0 100%; }
