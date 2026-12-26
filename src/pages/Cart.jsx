@@ -58,7 +58,7 @@ export default function CartPage({ sessionId, onCartChange }) {
                 </div>
                 <div className="cart-item-details">
                   <span className="product-category">{item.product.category_name || 'WebSale edit'}</span>
-                  <h2>{item.product.name}</h2>
+                  <h2><a href={`/product/${item.product.id}`}>{item.product.name}</a></h2>
                   <span className="cart-unit-price">{money(item.product.price)} each</span>
                   {item.product.stock > 0 && item.product.stock < 6 && (
                     <div className={`stock-warning${item.product.stock === 1 ? ' stock-critical' : ''}`}>

@@ -1,54 +1,33 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import './Store.css';
 import { api, getCartSessionId, getStoredUser, clearAuth, storeAuth } from './services/api';
+import Header from './components/Header';
+import CartDrawer from './components/CartDrawer';
 import Userlogin from './pages/User/Userlogin';
 import UserRegister from './pages/User/UserRegister';
 import UserForgotPassword from './pages/User/UserForgotPassword';
+import UserResetPassword from './pages/User/UserResetPassword';
 import Storefront from './pages/Storefront';
+import ProductPage from './pages/ProductPage';
 import CartPage from './pages/Cart';
 import CheckoutPage from './pages/Checkout';
 import AccountPage from './pages/Account';
 import AdminPage from './pages/Admin';
 
-function Header({ user, cartCount, onSignOut }) {
-  return (
-    <header className="site-header">
-      <a className="site-brand" href="/">
-        <span className="brand-mark">W</span>
-        <span>websale<span className="brand-period">.</span></span>
-      </a>
-      <nav className="site-nav" aria-label="Main navigation">
-        <a href="/">Shop</a>
-        {user && <a href="/account">My account</a>}
-        {user?.is_staff && <a href="/admin">Store admin</a>}
-      </nav>
-      <div className="header-actions">
-        <a className="cart-link" href="/cart" aria-label={`Cart, ${cartCount} items`}>
-          Bag <span>{cartCount}</span>
-        </a>
-        {user ? (
-          <button className="text-button" type="button" onClick={onSignOut}>Sign out</button>
-        ) : (
-          <a className="header-signin" href="/login">Sign in</a>
-        )}
-      </div>
-    </header>
-  );
-}
-
 function App() {
   const [user, setUser] = useState(getStoredUser);
-  const [cartCount, setCartCount] = useState(0);
+  const [cart, setCart] = useState(null);
+  const [cartOpen, setCartOpen] = useState(false);
   const [appError, setAppError] = useState('');
   const sessionId = getCartSessionId();
   const route = window.location.pathname.replace(/\/+$/, '').toLowerCase() || '/';
-  const isAuthPage = route === '/login' || route === '/register' || route === '/forgot-password';
+  const isAuthPage = route === '/login' || route === '/register' || route === '/forgot-password' || route === '/reset-password';
+  const productId = route.match(/^\/product\/(\d+)$/)?.[1];
   const userId = user?.id;
 
-  const refreshCartCount = useCallback(async () => {
+  const refreshCart = useCallback(async () => {
     try {
-      const cart = await api(`/api/cart/?session_id=${encodeURIComponent(sessionId)}`);
-      setCartCount(cart.total_items || 0);
+      setCart(await api(`/api/cart/?session_id=${encodeURIComponent(sessionId)}`));
       setAppError('');
     } catch (error) {
       setAppError(error.message);
@@ -56,8 +35,8 @@ function App() {
   }, [sessionId]);
 
   useEffect(() => {
-    if (!isAuthPage) refreshCartCount();
-  }, [refreshCartCount, isAuthPage]);
+    if (!isAuthPage) refreshCart();
+  }, [refreshCart, isAuthPage]);
 
   useEffect(() => {
     if (route !== '/admin' || !userId) return;
@@ -68,6 +47,12 @@ function App() {
       })
       .catch((error) => setAppError(error.message));
   }, [route, userId]);
+
+  function openCart() {
+    // These pages already show the cart, so use the full page instead of a second copy.
+    if (route === '/cart' || route === '/checkout') window.location.assign('/cart');
+    else setCartOpen(true);
+  }
 
   function signOut() {
     clearAuth();
@@ -89,8 +74,12 @@ function App() {
     page = <UserRegister onSuccess={authComplete} />;
   } else if (route === '/forgot-password') {
     page = <UserForgotPassword />;
+  } else if (route === '/reset-password') {
+    page = <UserResetPassword />;
+  } else if (productId) {
+    page = <ProductPage productId={productId} sessionId={sessionId} cart={cart} onCartChange={refreshCart} />;
   } else if (route === '/cart') {
-    page = <CartPage sessionId={sessionId} onCartChange={refreshCartCount} />;
+    page = <CartPage sessionId={sessionId} onCartChange={refreshCart} />;
   } else if (route === '/checkout') {
     page = <CheckoutPage sessionId={sessionId} />;
   } else if (route === '/account') {
@@ -105,13 +94,13 @@ function App() {
       ? <AdminPage currentUserId={user.id} isSuperuser={user.is_superuser} />
       : <SignInPrompt adminOnly />;
   } else {
-    page = <Storefront sessionId={sessionId} onCartChange={refreshCartCount} />;
+    page = <Storefront sessionId={sessionId} onCartChange={refreshCart} />;
   }
 
   return (
     <>
       {!isAuthPage && (
-        <Header user={user} cartCount={cartCount} onSignOut={signOut} />
+        <Header user={user} cartCount={cart?.total_items || 0} route={route} onCartOpen={openCart} onSignOut={signOut} />
       )}
       {appError && !isAuthPage && (
         <div className="app-alert" role="alert">
@@ -119,6 +108,9 @@ function App() {
         </div>
       )}
       {page}
+      {cartOpen && (
+        <CartDrawer cart={cart} sessionId={sessionId} onCartUpdate={setCart} onClose={() => setCartOpen(false)} />
+      )}
       {!isAuthPage && <footer className="site-footer">Thoughtful finds, delivered to your door.</footer>}
     </>
   );

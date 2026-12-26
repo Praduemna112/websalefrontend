@@ -1,4 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import BannerManager, { HERO_BANNERS, POPUP_ADS, SIDEBAR_ADS } from '../components/BannerManager';
+import ProductPhotos from '../components/ProductPhotos';
 import { api, jsonBody, unwrapList } from '../services/api';
 
 const ORDER_STATUSES = ['PENDING', 'CONFIRMED', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELLED'];
@@ -68,6 +70,8 @@ export default function AdminPage({ currentUserId, isSuperuser = false }) {
   const [savingUserId, setSavingUserId] = useState(null);
   const [usersLoading, setUsersLoading] = useState(false);
   const [readingImage, setReadingImage] = useState(false);
+  const [newPhotos, setNewPhotos] = useState([]);
+  const [photosBusy, setPhotosBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [section, setSection] = useState('overview');
@@ -146,9 +150,13 @@ export default function AdminPage({ currentUserId, isSuperuser = false }) {
 
   function startProduct(product) {
     setReadingImage(false);
+    setNewPhotos([]);
+    setPhotosBusy(false);
     setProductForm(product ? {
       id: product.id,
       name: product.name,
+      brand: product.brand || '',
+      specifications: product.specifications || '',
       category: product.category || '',
       description: product.description || '',
       price: product.price,
@@ -159,6 +167,8 @@ export default function AdminPage({ currentUserId, isSuperuser = false }) {
       is_active: product.is_active,
     } : {
       name: '',
+      brand: '',
+      specifications: '',
       category: '',
       description: '',
       price: '',
@@ -195,7 +205,13 @@ export default function AdminPage({ currentUserId, isSuperuser = false }) {
     delete payload.image_error;
     const path = productForm.id ? `/api/products/${productForm.id}/` : '/api/products/';
     try {
-      await api(path, { method: productForm.id ? 'PATCH' : 'POST', body: jsonBody(payload) });
+      const saved = await api(path, { method: productForm.id ? 'PATCH' : 'POST', body: jsonBody(payload) });
+      // If a photo fails, saving again must update this product and send only the remaining photos.
+      setProductForm((current) => current && ({ ...current, id: saved.id }));
+      for (let index = 0; index < newPhotos.length; index += 1) {
+        await api(`/api/products/${saved.id}/images/`, { method: 'POST', body: jsonBody({ image_url: newPhotos[index] }) });
+        setNewPhotos(newPhotos.slice(index + 1));
+      }
       setProductForm(null);
       setNotice(productForm.id ? 'Product updated.' : 'Product created.');
       await loadDashboard();
@@ -405,7 +421,7 @@ export default function AdminPage({ currentUserId, isSuperuser = false }) {
         <span className="eyebrow">YOUR STORE</span>
         <h1>Little by little,<br /><em>big things.</em></h1>
         <nav className="admin-nav" aria-label="Admin sections">
-          {[['overview', 'Overview'], ['products', 'Products'], ['orders', 'Orders'], ['categories', 'Categories'], ...(isSuperuser ? [['users', 'Users']] : [])].map(([key, label]) => (
+          {[['overview', 'Overview'], ['products', 'Products'], ['orders', 'Orders'], ['categories', 'Categories'], ['hero', 'Hero slides'], ['advertisements', 'Advertisements'], ...(isSuperuser ? [['users', 'Users']] : [])].map(([key, label]) => (
             <button type="button" className={section === key ? 'admin-nav-item active' : 'admin-nav-item'} key={key} onClick={() => setSection(key)}>
               <span>{label}</span><span>↗</span>
             </button>
@@ -543,6 +559,7 @@ export default function AdminPage({ currentUserId, isSuperuser = false }) {
                     <div className="form-grid">
                       <label className="field">Product name<input required value={productForm.name} onChange={(event) => setProductForm({ ...productForm, name: event.target.value })} /></label>
                       <label className="field">Category<select value={productForm.category} onChange={(event) => setProductForm({ ...productForm, category: event.target.value })}><option value="">Uncategorized</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}{category.is_active === false ? ' (Hidden)' : ''}</option>)}</select></label>
+                      <label className="field">Brand (optional)<input maxLength="100" value={productForm.brand} onChange={(event) => setProductForm({ ...productForm, brand: event.target.value })} /></label>
                       <label className="field">Price (₹)<input required type="number" min="0.01" step="0.01" value={productForm.price} onChange={(event) => setProductForm({ ...productForm, price: event.target.value })} /></label>
                       <label className="field">Original price (₹)<input type="number" min="0" step="0.01" value={productForm.original_price} onChange={(event) => setProductForm({ ...productForm, original_price: event.target.value })} /></label>
                       <label className="field">Stock<input required type="number" min="0" step="1" value={productForm.stock} onChange={(event) => setProductForm({ ...productForm, stock: event.target.value })} /></label>
@@ -553,10 +570,23 @@ export default function AdminPage({ currentUserId, isSuperuser = false }) {
                         <label className="field">Upload image<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={(event) => chooseProductImage(event.target.files[0])} /><small>JPEG, PNG, WebP, or GIF; up to 5 MB.</small></label>
                       )}
                       {productForm.image_url && <div className="product-image-preview"><img src={productForm.image_url} alt="Product preview" /></div>}
+                      <ProductPhotos
+                        key={productForm.id || 'new'}
+                        productId={productForm.id}
+                        newPhotos={newPhotos}
+                        onNewPhotos={setNewPhotos}
+                        onBusy={setPhotosBusy}
+                        onMainChange={(imageUrl) => {
+                          const change = { image_url: imageUrl, image_mode: imageUrl.startsWith('data:') ? 'upload' : 'url', image_error: '' };
+                          setProductForm((current) => current && ({ ...current, ...change }));
+                          setProducts((current) => current.map((item) => (item.id === productForm.id ? { ...item, image_url: imageUrl } : item)));
+                        }}
+                      />
                       <label className="field full-field">Description<textarea rows="3" value={productForm.description} onChange={(event) => setProductForm({ ...productForm, description: event.target.value })} /></label>
+                      <label className="field full-field">Specifications (optional, one per line)<textarea rows="5" placeholder={'RAM: 16 GB\nStorage: 512 GB SSD\nWarranty: 1 year'} value={productForm.specifications} onChange={(event) => setProductForm({ ...productForm, specifications: event.target.value })} /></label>
                       <label className="checkbox-field"><input type="checkbox" checked={productForm.is_active} onChange={(event) => setProductForm({ ...productForm, is_active: event.target.checked })} /> Visible in the shop</label>
                     </div>
-                    <div className="form-actions"><button className="button button-primary" disabled={saving || readingImage} type="submit">{readingImage ? 'Loading image…' : saving ? 'Saving…' : 'Save product'}</button><button className="button button-outline" type="button" onClick={() => setProductForm(null)}>Cancel</button></div>
+                    <div className="form-actions"><button className="button button-primary" disabled={saving || readingImage || photosBusy} type="submit">{readingImage || photosBusy ? 'Loading image…' : saving ? 'Saving…' : 'Save product'}</button><button className="button button-outline" type="button" onClick={() => setProductForm(null)}>Cancel</button></div>
                   </form>
                 )}
                 <div className="table-scroll"><table className="admin-table"><thead><tr><th>Product</th><th>Category</th><th>Price</th><th>Stock</th><th>Visibility</th><th>Actions</th></tr></thead><tbody>
@@ -772,6 +802,13 @@ export default function AdminPage({ currentUserId, isSuperuser = false }) {
                   </table>
                 </div>
               </section>
+            )}
+            {section === 'hero' && <BannerManager key="hero" config={HERO_BANNERS} />}
+            {section === 'advertisements' && (
+              <>
+                <BannerManager key="sidebar-ads" config={SIDEBAR_ADS} products={products} />
+                <BannerManager key="popup-ads" config={POPUP_ADS} products={products} />
+              </>
             )}
             {section === 'users' && isSuperuser && (
               <section className="admin-panel">

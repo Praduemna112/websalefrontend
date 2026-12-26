@@ -1,122 +1,84 @@
 import React, { useEffect, useState } from 'react';
+import AdPopup from '../components/AdPopup';
+import AdSidebar from '../components/AdSidebar';
+import HeroSlider from '../components/HeroSlider';
+import ProductCard from '../components/ProductCard';
+import ProductFilters, { NO_FILTERS, filterParams } from '../components/ProductFilters';
 import { api, unwrapList } from '../services/api';
+import './Storefront.css';
 
-function ProductCard({ product, onAdd }) {
-  const [adding, setAdding] = useState(false);
-  const [message, setMessage] = useState('');
-
-  const hasDiscount = product.original_price && Number(product.original_price) > Number(product.price);
-  const discountPercent = product.discount_percentage || (hasDiscount
-    ? Math.round(((Number(product.original_price) - Number(product.price)) / Number(product.original_price)) * 100)
-    : 0);
-
-  async function addToBag() {
-    setAdding(true);
-    setMessage('');
-    try {
-      await onAdd(product);
-      setMessage('Added to your bag');
-    } catch (error) {
-      setMessage(error.message);
-    } finally {
-      setAdding(false);
-    }
-  }
-
-  return (
-    <article className="product-card">
-      <div className="product-image" aria-label={product.name}>
-        {product.image_url ? (
-          <img src={product.image_url} alt={product.name} loading="lazy" />
-        ) : (
-          <span className="product-monogram">{product.name.slice(0, 1)}</span>
-        )}
-        {hasDiscount && discountPercent > 0 && (
-          <span className="sale-tag">{discountPercent}% OFF</span>
-        )}
-      </div>
-      <div className="product-info">
-        <span className="product-category">{product.category_name || 'WebSale edit'}</span>
-        <h2>{product.name}</h2>
-        <p className="product-description">{product.description || 'A considered choice for everyday living.'}</p>
-        {product.stock > 0 && product.stock < 6 && (
-          <div className={`stock-warning${product.stock === 1 ? ' stock-critical' : ''}`}>
-            <span className="stock-dot" />
-            {product.stock === 1 ? 'Only 1 left!' : `Only ${product.stock} remaining`}
-          </div>
-        )}
-        <div className="product-buy-row">
-          <span className="product-price">
-            ₹{Number(product.price).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-            {hasDiscount && (
-              <>
-                <del>₹{Number(product.original_price).toLocaleString('en-IN')}</del>
-                <span className="discount-tag">({discountPercent}% OFF)</span>
-              </>
-            )}
-          </span>
-          <button className="add-button" type="button" onClick={addToBag} disabled={adding || !product.stock}>
-            {adding ? 'Adding…' : product.stock ? 'Add +' : 'Sold out'}
-          </button>
-        </div>
-        {message && <p className="inline-message" role="status">{message}</p>}
-      </div>
-    </article>
-  );
-}
+const PAGE_SIZE = 24;
 
 export default function Storefront({ sessionId, onCartChange }) {
-  const [products, setProducts] = useState([]);
+  // The header's search box, its suggestions and the Offers link arrive through the URL.
+  const urlParams = new URLSearchParams(window.location.search);
+  const search = (urlParams.get('search') || '').trim();
+
   const [categories, setCategories] = useState([]);
-  const [category, setCategory] = useState('');
-  const [search, setSearch] = useState('');
-  const [query, setQuery] = useState('');
+  const [ads, setAds] = useState([]);
+  const [filters, setFilters] = useState({
+    ...NO_FILTERS,
+    category: Number(urlParams.get('category')) || '',
+    discount: urlParams.get('offers') === '1' ? 'any' : '',
+  });
+  const [priceRange, setPriceRange] = useState(null);
+  const [page, setPage] = useState(1);
+  const [result, setResult] = useState({ products: [], count: 0, hasMore: false });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   useEffect(() => {
-    let active = true;
-    async function load() {
-      setLoading(true);
-      setError('');
-      try {
-        const params = new URLSearchParams();
-        if (query) params.set('search', query);
-        if (category) params.set('category', category);
-        const productPath = `/api/products/${params.size ? `?${params.toString()}` : ''}`;
-        const [productData, categoryData] = await Promise.all([
-          api(productPath),
-          api('/api/categories/'),
-        ]);
-        if (active) {
-          const loadedCategories = unwrapList(categoryData).filter((c) => c.is_active !== false);
-          const loadedProducts = unwrapList(productData).filter((p) => {
-            if (p.is_active === false) return false;
-            if (p.category_is_active === false) return false;
-            if (p.category && loadedCategories.length > 0) {
-              const catExists = loadedCategories.some((c) => c.id === p.category);
-              if (!catExists) return false;
-            }
-            return true;
-          });
-          setCategories(loadedCategories);
-          setProducts(loadedProducts);
-        }
-      } catch (loadError) {
-        if (active) setError(loadError.message);
-      } finally {
-        if (active) setLoading(false);
-      }
-    }
-    load();
-    return () => { active = false; };
-  }, [category, query]);
+    api('/api/categories/?is_active=true&page_size=100')
+      .then((data) => setCategories(unwrapList(data)))
+      .catch((loadError) => setError(loadError.message));
+    // Ads are an extra: if they fail to load, the shop works without them.
+    api('/api/advertisements/?visible=true').then(setAds).catch(() => {});
+  }, []);
 
   useEffect(() => {
-    if (category && categories.length && !categories.some((c) => String(c.id) === String(category))) {
-      setCategory('');
-    }
-  }, [categories, category]);
+    let active = true;
+    const params = new URLSearchParams({ ...filterParams(filters), visible: 'true', page, page_size: PAGE_SIZE });
+    if (search) params.set('search', search);
+    setLoading(true);
+    setError('');
+    api(`/api/products/?${params}`)
+      .then((data) => {
+        if (!active) return;
+        setResult((current) => ({
+          products: page === 1 ? data.results : [...current.products, ...data.results],
+          count: data.count,
+          hasMore: Boolean(data.next),
+        }));
+      })
+      .catch((loadError) => active && setError(loadError.message))
+      .finally(() => active && setLoading(false));
+    return () => { active = false; };
+  }, [filters, page, search]);
+
+  useEffect(() => {
+    let active = true;
+    const params = new URLSearchParams({ visible: 'true', search, category: filters.category });
+    // Without a range the shop still works; only the price filter is hidden.
+    api(`/api/products/price_range/?${params}`)
+      .then((range) => active && setPriceRange(range))
+      .catch(() => active && setPriceRange(null));
+    return () => { active = false; };
+  }, [filters.category, search]);
+
+  // The browser looks for the #section before React has rendered it.
+  useEffect(() => {
+    const target = window.location.hash && document.getElementById(window.location.hash.slice(1));
+    if (target) target.scrollIntoView({ behavior: 'instant' });
+  }, []);
+
+  function updateFilters(changes) {
+    setFilters((current) => ({ ...current, ...changes }));
+    setPage(1);
+  }
+
+  function clearFilters() {
+    updateFilters(NO_FILTERS);
+  }
 
   async function addToCart(product) {
     await api('/api/cart/add/', {
@@ -126,62 +88,63 @@ export default function Storefront({ sessionId, onCartChange }) {
     await onCartChange();
   }
 
+  const { products, count, hasMore } = result;
+  const popupAds = ads.filter((ad) => ad.placement === 'popup');
+  const isFiltered = Object.keys(NO_FILTERS).some((name) => filters[name] !== NO_FILTERS[name]);
+
   return (
     <main>
-      <section className="hero">
-        <div className="hero-copy">
-          <span className="eyebrow">THE WEBSALE COLLECTION</span>
-          <h1>Find your next<br /><em>favorite thing.</em></h1>
-          <p>Everyday essentials and little discoveries, picked with you in mind.</p>
-          <a className="button button-light" href="#collection">Explore the collection <span>↓</span></a>
-        </div>
-        <div className="hero-art" aria-hidden="true">
-          <div className="hero-circle circle-one" />
-          <div className="hero-circle circle-two" />
-          <div className="hero-sun" />
-          <span className="hero-sticker">GOOD<br />FINDS<br />ONLY</span>
-          <div className="hero-orbit-label">A little something special</div>
-        </div>
-        <span className="hero-index">EST. 2026&nbsp; · &nbsp;MADE FOR EVERY DAY</span>
-      </section>
+      {!search && <HeroSlider />}
+      {!search && popupAds.length > 0 && <AdPopup ads={popupAds} />}
 
-      <section className="collection section-wrap" id="collection">
-        <div className="section-heading">
-          <div>
-            <span className="eyebrow">SHOP THE EDIT</span>
-            <h2>Good things, right this way.</h2>
+      <div className={search ? 'shop is-search' : 'shop'}>
+        <section id="categories">
+          {search ? (
+            <div className="search-heading">
+              <h1 className="shop-title">Results for “{search}”</h1>
+              <a href="/">Clear search</a>
+            </div>
+          ) : (
+            <>
+              <span className="shop-eyebrow">Shop by category</span>
+              <h2 className="shop-title">What are you looking for?</h2>
+            </>
+          )}
+          <div className="shop-chips" role="group" aria-label="Filter by category">
+            {[{ id: '', name: 'All' }, ...categories].map((item) => (
+              <button key={item.id} type="button" aria-pressed={filters.category === item.id} onClick={() => updateFilters({ category: item.id, min_price: '', max_price: '' })}>{item.name}</button>
+            ))}
           </div>
-          <form className="search-form" onSubmit={(event) => {
-            event.preventDefault();
-            setQuery(search.trim());
-          }}>
-            <input aria-label="Search products" placeholder="Search the collection" value={search} onChange={(event) => setSearch(event.target.value)} />
-            <button type="submit" aria-label="Search">⌕</button>
-          </form>
-        </div>
-        <div className="category-row" aria-label="Filter by category">
-          <button className={!category ? 'category-chip selected' : 'category-chip'} onClick={() => setCategory('')} type="button">Everything</button>
-          {categories.map((item) => (
-            <button className={category === String(item.id) ? 'category-chip selected' : 'category-chip'} key={item.id} onClick={() => setCategory(String(item.id))} type="button">
-              {item.name}
-            </button>
-          ))}
-        </div>
-        {error && <div className="notice notice-error" role="alert">Couldn’t load products: {error}</div>}
-        {loading ? (
-          <p className="loading-state">Finding the good stuff…</p>
-        ) : products.length ? (
-          <div className="product-grid">
-            {products.map((product) => <ProductCard key={product.id} product={product} onAdd={addToCart} />)}
+        </section>
+
+        <section id="collection">
+          <div className="shop-heading">
+            <h2 className="visually-hidden">Products</h2>
+            <span role="status">{count} {count === 1 ? 'product' : 'products'}</span>
           </div>
-        ) : (
-          <div className="empty-state collection-empty">
-            <h3>No products found just yet.</h3>
-            <p>Try a different search or category.</p>
+
+          <div className="shop-layout">
+            <ProductFilters filters={filters} priceRange={priceRange} onChange={updateFilters} canClear={isFiltered} onClear={clearFilters} />
+            <div className="shop-results" aria-busy={loading}>
+              {error && <div className="notice notice-error" role="alert">Couldn’t load products: {error}</div>}
+              {products.length > 0 && (
+                <div className="shop-grid">
+                  {products.map((product) => <ProductCard key={product.id} product={product} onAdd={addToCart} />)}
+                </div>
+              )}
+              {!products.length && !error && (
+                <div className="shop-empty">
+                  {loading ? <p>Loading products…</p> : <><h3>No products found</h3><p>{search ? 'Check the spelling, try a shorter word, or include out of stock products.' : 'Try another category or clear the filters.'}</p></>}
+                </div>
+              )}
+              {hasMore && <button className="shop-more" type="button" disabled={loading} onClick={() => setPage(page + 1)}>{loading ? 'Loading…' : 'Show more products'}</button>}
+            </div>
+            <AdSidebar ads={ads.filter((ad) => ad.placement === 'sidebar')} onAdd={addToCart} />
           </div>
-        )}
-      </section>
-      <section className="promise-strip">
+        </section>
+      </div>
+
+      <section className="promise-strip" id="our-story">
         <span>✳ &nbsp; Thoughtfully picked</span><span>✳ &nbsp; Easy, secure checkout</span><span>✳ &nbsp; Pay on delivery</span>
       </section>
     </main>
