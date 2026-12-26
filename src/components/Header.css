@@ -1,4 +1,6 @@
 html { scroll-padding-top: 96px; }
+/* The search box sits inside that padding, so Chrome would scroll the page up on every typed letter. */
+html:has(.site-header input:focus) { scroll-padding-top: 0; }
 
 .announcement { padding: 8px 20px; color: #e6f0dc; background: #173f2d; font-size: 11px; font-weight: 700; letter-spacing: 1.4px; text-align: center; text-transform: uppercase; }
 
