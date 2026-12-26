@@ -8,8 +8,8 @@
 # testing
 /coverage
 
-# production
-/build
+# production: /build is committed, because the server only copies it (see .cpanel.yml)
+/build/**/*.map
 
 # misc
 .DS_Store
