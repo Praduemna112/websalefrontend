@@ -50,6 +50,8 @@ export const STATUS_CONFIG = {
   },
 };
 const MAX_PRODUCT_IMAGE_SIZE = 5 * 1024 * 1024;
+// A new upload (data:) or a photo the server has saved as a file.
+const isUploaded = (url) => /^(data:|\/api\/media\/)/.test(url || '');
 const PRODUCT_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 
 function money(value) {
@@ -163,7 +165,7 @@ export default function AdminPage({ currentUserId, isSuperuser = false }) {
       original_price: product.original_price || '',
       stock: product.stock,
       image_url: product.image_url || '',
-      image_mode: product.image_url?.startsWith('data:image/') ? 'upload' : 'url',
+      image_mode: isUploaded(product.image_url) ? 'upload' : 'url',
       is_active: product.is_active,
     } : {
       name: '',
@@ -563,9 +565,9 @@ export default function AdminPage({ currentUserId, isSuperuser = false }) {
                       <label className="field">Price (₹)<input required type="number" min="0.01" step="0.01" value={productForm.price} onChange={(event) => setProductForm({ ...productForm, price: event.target.value })} /></label>
                       <label className="field">Original price (₹)<input type="number" min="0" step="0.01" value={productForm.original_price} onChange={(event) => setProductForm({ ...productForm, original_price: event.target.value })} /></label>
                       <label className="field">Stock<input required type="number" min="0" step="1" value={productForm.stock} onChange={(event) => setProductForm({ ...productForm, stock: event.target.value })} /></label>
-                      <label className="field">Image source<select value={productForm.image_mode} onChange={(event) => { setProductForm({ ...productForm, image_mode: event.target.value, image_url: '', image_error: '' }); setError(''); }}><option value="url">Image URL</option><option value="upload">Upload image (saved as Base64)</option></select></label>
+                      <label className="field">Image source<select value={productForm.image_mode} onChange={(event) => { setProductForm({ ...productForm, image_mode: event.target.value, image_url: '', image_error: '' }); setError(''); }}><option value="url">Image URL</option><option value="upload">Upload image</option></select></label>
                       {productForm.image_mode === 'url' ? (
-                        <label className="field">Image URL<input type="url" value={productForm.image_url.startsWith('data:') ? '' : productForm.image_url} onChange={(event) => setProductForm({ ...productForm, image_url: event.target.value })} placeholder="https://example.com/image.jpg" /></label>
+                        <label className="field">Image URL<input type="url" value={isUploaded(productForm.image_url) ? '' : productForm.image_url} onChange={(event) => setProductForm({ ...productForm, image_url: event.target.value })} placeholder="https://example.com/image.jpg" /></label>
                       ) : (
                         <label className="field">Upload image<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={(event) => chooseProductImage(event.target.files[0])} /><small>JPEG, PNG, WebP, or GIF; up to 5 MB.</small></label>
                       )}
@@ -577,7 +579,7 @@ export default function AdminPage({ currentUserId, isSuperuser = false }) {
                         onNewPhotos={setNewPhotos}
                         onBusy={setPhotosBusy}
                         onMainChange={(imageUrl) => {
-                          const change = { image_url: imageUrl, image_mode: imageUrl.startsWith('data:') ? 'upload' : 'url', image_error: '' };
+                          const change = { image_url: imageUrl, image_mode: isUploaded(imageUrl) ? 'upload' : 'url', image_error: '' };
                           setProductForm((current) => current && ({ ...current, ...change }));
                           setProducts((current) => current.map((item) => (item.id === productForm.id ? { ...item, image_url: imageUrl } : item)));
                         }}

@@ -127,7 +127,7 @@ export default function BannerManager({ config, products = [] }) {
     }, `“${item.title}” deleted.`);
   }
 
-  const uploaded = form?.image_url.startsWith('data:');
+  const uploaded = /^(data:|\/api\/media\/)/.test(form?.image_url || '');
   const previewImage = form && (form.image_url
     || products.find((product) => product.id === Number(form.product))?.image_url);
 
